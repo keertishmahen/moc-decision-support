@@ -527,14 +527,19 @@ body {
     border-radius: 24px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: #ffffff;
-    background: linear-gradient(135deg, #0a1120 0%, #0d1a2a 100%);
+    background:
+      radial-gradient(60% 80% at 0% 100%, rgba(96, 165, 250, 0.32), transparent 60%),
+      radial-gradient(45% 70% at 38% 0%, rgba(167, 139, 250, 0.28), transparent 60%),
+      radial-gradient(50% 75% at 85% 30%, rgba(240, 171, 252, 0.26), transparent 62%),
+      radial-gradient(45% 65% at 100% 100%, rgba(251, 146, 60, 0.28), transparent 60%),
+      linear-gradient(135deg, #0b1226 0%, #160f2e 55%, #1a1024 100%);
     box-shadow: var(--onb-shadow);
   }
   .onb-cta-card::before {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
     background-size: 22px 22px;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
     mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
@@ -547,7 +552,7 @@ body {
     right: 0;
     top: 0;
     height: 2px;
-    background: linear-gradient(90deg, #22d3ee 0%, #8b5cf6 60%, transparent 100%);
+    background: linear-gradient(90deg, #60a5fa 0%, #a78bfa 30%, #f0abfc 58%, #fb7185 80%, #fdba74 100%);
   }
   .onb-cta-eyebrow { color: #67e8f9; }
   /* The panel is dark in both themes, so it always uses the bright aurora gradient. */
