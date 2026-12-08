@@ -105,6 +105,33 @@ def get_reach(client, asset_id: str, max_hops: int = 4) -> Dict:
     }
 
 
+def get_safety_links(client, asset_id: str) -> Optional[Dict]:
+    """Emergency-shutdown links around an asset: what shuts it down, and what it shuts down.
+    SHUTS_DOWN is not a process-flow link, so get_reach does not follow it; this reads it directly."""
+    rows = client._run(
+        """
+        MATCH (a:Asset {asset_id: $asset_id})
+        OPTIONAL MATCH (by:Asset)-[:SHUTS_DOWN]->(a)
+        OPTIONAL MATCH (a)-[:SHUTS_DOWN]->(t:Asset)
+        RETURN properties(a) AS asset,
+               collect(DISTINCT {asset_id: by.asset_id, equipment_type: by.equipment_type,
+                                 criticality: by.criticality}) AS shut_down_by,
+               collect(DISTINCT {asset_id: t.asset_id, equipment_type: t.equipment_type,
+                                 criticality: t.criticality}) AS shuts_down
+        """,
+        {"asset_id": asset_id},
+    )
+    if not rows:
+        return None
+    row = _plain(rows[0])
+    key = lambda r: r.get("asset_id") or ""          # noqa: E731
+    return {
+        "asset": row.get("asset"),
+        "shut_down_by": sorted([r for r in row.get("shut_down_by") or [] if r.get("asset_id")], key=key),
+        "shuts_down": sorted([r for r in row.get("shuts_down") or [] if r.get("asset_id")], key=key),
+    }
+
+
 def get_stored_characterisation(client, moc_id: str) -> Optional[Dict]:
     rows = client._run(
         """

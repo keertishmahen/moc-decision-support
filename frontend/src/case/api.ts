@@ -67,7 +67,18 @@ export interface ReachAsset {
   asset_id: string; equipment_type: string | null; criticality: number | null; hops: number; area: string | null
 }
 
+export interface IntakeCheck { id: string; label: string; passed: boolean; detail: string; question: string }
+export interface SafetyLink { asset_id: string; equipment_type: string | null; criticality: number | null }
+
 export interface WhatHappens {
+  intake?: {
+    checks: IntakeCheck[]; passed: number; total: number; complete: boolean; questions: string[]
+    temporary: boolean; replacement_in_kind: boolean
+  } | null
+  safety?: {
+    shut_down_by: SafetyLink[]; shuts_down: SafetyLink[]; safety_critical: boolean | null
+    touches_safety_function: boolean | null; is_safety_system: boolean | null
+  } | null
   asset: { asset_id: string; name?: string | null; equipment_type: string | null; criticality: number | null } | null
   areas: string[] | null
   esd_target: boolean | null

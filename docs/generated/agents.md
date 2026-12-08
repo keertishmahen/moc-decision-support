@@ -16,7 +16,7 @@ Source: `modules/agents/registry.py`. Design: [multi-agent-trust.md](../design-d
 
 ## Run order
 
-1. Knowledge Retrieval Agent and Impact & Dependency Agent (in parallel)
+1. Intake & Completeness Agent and Knowledge Retrieval Agent and Impact & Dependency Agent and Safety-Critical & SIS Agent (in parallel)
 2. Risk Assessment Agent and Review Requirements Agent (in parallel)
 3. Cost & Downtime Agent and Decision Allocation Agent (in parallel)
 4. Verification Agent
@@ -26,8 +26,10 @@ Source: `modules/agents/registry.py`. Design: [multi-agent-trust.md](../design-d
 | Agent | Stage | Basis | Role | Knowledge sources | Reuses | Uses results of |
 |---|---|---|---|---|---|---|
 | Supervisor | 0 | deterministic | Plans the assessment, runs the agents stage by stage (in parallel within a stage), isolates failures and assembles the case record. Its routing is fixed code, not a model decision. | User input | `modules.agents.supervisor.Supervisor` | - |
+| Intake & Completeness Agent | 1 | rule | Checks the change request is complete and clear before it is assessed, and turns any gaps into questions for the person who raised it. | User input, Ontology | `modules.agents.intake.IntakeAgent (rule checks on the request)` | - |
 | Knowledge Retrieval Agent | 1 | retrieval | Finds past changes, hazards, incidents and lessons related to the proposed change. | Engineering records, Knowledge graph | `core.rag_pipeline.HybridRetriever.retrieve`, `core.vector_store.VectorStore.search`, `core.neo4j_client.Neo4jClient` | - |
 | Impact & Dependency Agent | 1 | deterministic | Traces which equipment, areas and processes the change reaches, and how downtime would propagate. | Ontology, Knowledge graph, Computational model | `modules.decision_allocation.graph_store.get_asset_facts`, `modules.decision_allocation.graph_store.get_reach`, `core.downtime_propagator.DowntimePropagator.propagate` | - |
+| Safety-Critical & SIS Agent | 1 | deterministic | Checks whether the change touches an emergency-shutdown or other safety function, and raises the functional-safety checks a person must make. | Knowledge graph, Ontology | `modules.decision_allocation.graph_store.get_safety_links` | - |
 | Risk Assessment Agent | 2 | llm | Identifies the main risks, their severity and mitigations, from graph evidence. | Knowledge graph, Engineering records, LLM interpretation | `modules.risk_engine.RiskEngine.analyse`, `core.llm.gateway (structured output)` | - |
 | Review Requirements Agent | 2 | llm | Suggests approvers, required documents and whether HAZOP and PSSR reviews are needed. | Knowledge graph, Engineering documents, Engineering records, LLM interpretation | `modules.smart_forms.SmartFormModule.get_prefill_suggestions`, `core.llm.gateway (structured output)` | - |
 | Cost & Downtime Agent | 3 | ml | Estimates cost and downtime with ranges, and explains the estimate. | ML model, Knowledge graph, LLM interpretation | `modules.cost_predictor.CostPredictor.predict` | Impact & Dependency Agent, Risk Assessment Agent |

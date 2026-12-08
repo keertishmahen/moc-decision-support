@@ -97,6 +97,20 @@ class FileGraph:
                 "critical_assets": [r["asset_id"] for r in rows if (r["criticality"] or 0) >= 5],
                 "direct": [r["asset_id"] for r in rows if r["hops"] == 1]}
 
+    def get_safety_links(self, _client, asset_id):
+        node = ("Asset", asset_id)
+        if node not in self.nodes:
+            return None
+
+        def row(n):
+            p = self.nodes[n]
+            return {"asset_id": n[1], "equipment_type": p.get("equipment_type"), "criticality": p.get("criticality")}
+        return {
+            "asset": dict(self.nodes[node]),
+            "shut_down_by": sorted((row(a) for a in self._sources(node, "SHUTS_DOWN", "Asset")), key=lambda r: r["asset_id"]),
+            "shuts_down": sorted((row(b) for b in self._targets(node, "SHUTS_DOWN", "Asset")), key=lambda r: r["asset_id"]),
+        }
+
     def get_stored_characterisation(self, _client, moc_id):
         return None
 

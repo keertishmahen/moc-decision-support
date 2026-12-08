@@ -1,7 +1,8 @@
 """
 modules/agents/supervisor.py — runs the agents and assembles the case record.
 
-    stage 1  Knowledge Retrieval  |  Impact & Dependency          (in parallel)
+    stage 1  Intake & Completeness | Knowledge Retrieval |
+             Impact & Dependency  |  Safety-Critical & SIS        (in parallel)
     stage 2  Risk Assessment      |  Review Requirements          (in parallel)
     stage 3  Cost & Downtime      |  Decision Allocation          (in parallel; need stage 2)
     stage 4  Verification                                           (reads everything)
@@ -138,8 +139,12 @@ class Supervisor:
         review = ctx.result("review") or {}
         cost = ctx.result("cost") or {}
         retrieval = ctx.result("retrieval") or {}
+        intake = ctx.result("intake")
+        safety = ctx.result("safety")
         facts = impact.get("facts") or {}
         return to_jsonable({
+            "intake": intake,
+            "safety": safety,
             "asset": facts.get("asset"),
             "areas": facts.get("areas"),
             "esd_target": facts.get("esd_target"),

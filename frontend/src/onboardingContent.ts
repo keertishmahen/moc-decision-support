@@ -42,7 +42,7 @@ export const PREVIEW = {
     { icon: 'reach' as const, text: 'Shuts down 5 assets · R-201, RG-401, SV-204' },
     { icon: 'risk' as const, text: 'Risk High · HAZOP and PSSR required · no shutdown' },
   ],
-  agents: '8 agents · operator training and drill',
+  agents: '10 agents · operator training and drill',
   chips: {
     allocation: 'Human-led · III/III/III',
     verified: 'Checked against the knowledge graph',
@@ -122,7 +122,7 @@ export const CAPABILITIES: {
   { icon: 'overview', tone: 'accent', title: 'Overview', body: 'The unit at a glance: recorded changes, assets, costs and how decisions are allocated, live from the knowledge graph.' },
   {
     icon: 'case', tone: 'accent2', title: 'Change Case',
-    body: 'Seven agents assess one change: what it affects, who should decide, and why to trust it. A verifier checks the language-model claims against the graph.',
+    body: 'Nine agents assess one change: whether the request is complete, what it affects, which safety functions it touches, who should decide, and why to trust it. A verifier checks the language-model claims against the graph.',
     proof: { kind: 'source', question: 'Which equipment does FV-103 reach?', answer: '11 assets, including R-201, SV-204 and CTL-205.', source: 'Sourced from the knowledge graph' },
   },
   { icon: 'form', tone: 'node-lesson', title: 'Smart Form', body: 'Describe a change and get suggested approvers, documents and review needs, drawn from matching historical changes.' },

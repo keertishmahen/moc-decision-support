@@ -11,6 +11,8 @@ from typing import Dict, List
 from core.provenance import Basis, SourceKind
 
 from .base import Agent, AgentSpec
+from .intake import IntakeAgent
+from .safety import SafetyAgent
 from .specialists import (
     AllocationAgent,
     CostAgent,
@@ -32,8 +34,8 @@ SUPERVISOR = AgentSpec(
 
 
 def build_agents() -> List[Agent]:
-    return [KnowledgeRetrievalAgent(), ImpactAgent(), RiskAgent(), ReviewRequirementsAgent(), CostAgent(),
-            AllocationAgent(), VerificationAgent()]
+    return [IntakeAgent(), KnowledgeRetrievalAgent(), ImpactAgent(), SafetyAgent(), RiskAgent(),
+            ReviewRequirementsAgent(), CostAgent(), AllocationAgent(), VerificationAgent()]
 
 
 def stages(agents: List[Agent]) -> List[List[Agent]]:

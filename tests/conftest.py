@@ -71,7 +71,7 @@ def file_graph():
 def allocation_service(monkeypatch, file_graph):
     """DecisionAllocationService whose graph reads come from data/graph/fcc_graph.json."""
     from modules.decision_allocation import DecisionAllocationService, graph_store
-    for name in ("list_mocs", "get_moc_facts", "get_asset_facts", "get_reach",
+    for name in ("list_mocs", "get_moc_facts", "get_asset_facts", "get_reach", "get_safety_links",
                  "get_stored_characterisation", "get_allocation_subgraph"):
         monkeypatch.setattr(graph_store, name, getattr(file_graph, name))
     return DecisionAllocationService(client_factory=lambda: object())

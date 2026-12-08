@@ -24,9 +24,10 @@ class TestPipeline:
     def test_every_agent_runs_and_contributes(self, make_supervisor):
         case = run(make_supervisor())
         c = contributions(case)
-        assert set(c) == {"supervisor", "retrieval", "impact", "risk", "review", "cost", "allocation", "verifier"}
+        assert set(c) == {"supervisor", "intake", "retrieval", "impact", "safety", "risk", "review", "cost", "allocation",
+                          "verifier"}
         assert all(x["status"] == "ok" for x in c.values()), {k: v["status"] for k, v in c.items()}
-        assert [s["agents"] for s in case["trace"]["stages"]] == [["retrieval", "impact"], ["risk", "review"],
+        assert [s["agents"] for s in case["trace"]["stages"]] == [["intake", "retrieval", "impact", "safety"], ["risk", "review"],
                                                                    ["cost", "allocation"], ["verifier"]]
 
     def test_the_case_answers_the_three_questions(self, make_supervisor):
@@ -123,7 +124,7 @@ class TestDegradation:
 class TestRegistry:
     def test_every_agent_declares_role_sources_and_components(self):
         reg = registry()
-        assert len(reg["agents"]) == 7 and reg["supervisor"]["pattern"] == "supervisor"
+        assert len(reg["agents"]) == 9 and reg["supervisor"]["pattern"] == "supervisor"
         for a in reg["agents"]:
             assert a["role"] and a["sources"] and a["components"], a["id"]
 
@@ -150,7 +151,8 @@ class TestProgressEvents:
         assert events[0]["run_id"] == case["run_id"]
         assert types.count("stage_started") == 4
         finished = {e["agent"]: e for e in events if e["type"] == "agent_finished"}
-        assert set(finished) == {"retrieval", "impact", "risk", "review", "cost", "allocation", "verifier"}
+        assert set(finished) == {"intake", "retrieval", "impact", "safety", "risk", "review", "cost", "allocation",
+                                 "verifier"}
         assert all(e["status"] == "ok" and e["duration_ms"] >= 0 for e in finished.values())
         # every agent starts before it finishes, and stage n finishes before stage n+1 starts
         pos = {(e["type"], e.get("agent")): i for i, e in enumerate(events)}

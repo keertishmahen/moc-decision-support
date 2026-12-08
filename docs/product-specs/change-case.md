@@ -14,7 +14,7 @@ rely on the platform's assessment.
 |---|---|---|
 | 1 | Describe a change (type, asset, description) or load the MoC-002 example | Assessment starts only with a description of at least 5 characters |
 | 2 | Watch the agents work, live | A side panel lists every agent as Waiting, Analyzing, Complete (with its time), Partial result, Failed or Skipped, updated as each one starts and ends; an Activity feed logs each event with a relative time; the run continues if the user switches tab |
-| 3 | Read **what happens**: assets reached, critical assets, propagated downtime, risks, HAZOP/PSSR, approvers, documents, cost and downtime with ranges, similar past changes | Each part has a "Why?" that shows only the agents behind it |
+| 3 | Read **what happens**: request completeness (failed checks as questions for the originator), safety functions touched (emergency-shutdown links, safety-critical elements), assets reached, critical assets, propagated downtime, risks, HAZOP/PSSR, approvers, documents, cost and downtime with ranges, similar past changes | Each part has a "Why?" that shows only the agents behind it |
 | 4 | Read **who should decide**: AI-led, AI-supported or human-led, with the R/C/U signature | Same result as the Decision Allocation tab for the same input |
 | 5 | Open **Why this recommendation?** | Shows claims with their verification, evidence grouped by knowledge source, contributing agents and their roles, assumptions/uncertainties/missing information, and human checkpoints |
 | 6 | Tick checkpoints and record a review (name, role, decision, notes) | Kept in this browser; labelled "advice record, not decision authority" |

@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, BookOpen, FileJson, Printer, Workflow, X } from 'lucide-react'
+import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, FileJson, Printer, ShieldAlert, Workflow, X } from 'lucide-react'
 import { Btn, CIBar, Card, ErrorBox, FlagTile, KpiCard, RiskBadge, SectionLabel, Select, Spinner, Textarea } from '../components/ui'
 import { ASSET_IDS, CHANGE_TYPES } from '../constants'
 import { navigate, pathForTab, TAB_PATHS } from '../navigation'
@@ -297,13 +297,83 @@ export default function ChangeCase() {
   )
 }
 
+/** Intake & Completeness agent: rule checks on the request, failed checks as questions. */
+function RequestCompleteness({ intake, why }: { intake: NonNullable<CaseRecord['what_happens']['intake']>; why: CaseRecord['why_trust'] }) {
+  const tone = intake.complete ? 'ok' : 'warn'
+  return (
+    <Card className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionLabel>Request completeness</SectionLabel>
+        <span className="text-xs font-semibold tabular-nums" style={{ color: cssVar(tone) }}>
+          {intake.passed} / {intake.total} checks passed
+        </span>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {intake.checks.map(k => (
+          <li key={k.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-white/70">
+            {k.passed
+              ? <CheckCircle2 className="h-3.5 w-3.5" style={{ color: cssVar('ok') }} strokeWidth={2} aria-hidden />
+              : <CircleAlert className="h-3.5 w-3.5" style={{ color: cssVar('warn') }} strokeWidth={2} aria-hidden />}
+            {k.label}
+          </li>
+        ))}
+      </ul>
+      {intake.questions.length > 0 && (
+        <div className="text-sm text-white/70">
+          <div className="text-xs font-semibold" style={{ color: cssVar('warn') }}>Questions for the person who raised the change</div>
+          <ul className="mt-1 list-disc pl-5 space-y-0.5">{intake.questions.map(q => <li key={q}>{q}</li>)}</ul>
+        </div>
+      )}
+      {intake.replacement_in_kind && (
+        <p className="text-sm text-white/65">Described as a like-for-like replacement: a competent person should confirm whether a full MoC is needed.</p>
+      )}
+      <WhyToggle why={why} focus={['intake']} label="Why these checks?" />
+    </Card>
+  )
+}
+
+/** Safety-Critical & SIS agent: emergency-shutdown links read from the knowledge graph. */
+function SafetyFunctions({ safety, assetId, why }: {
+  safety: NonNullable<CaseRecord['what_happens']['safety']>; assetId: string; why: CaseRecord['why_trust']
+}) {
+  const ids = (xs: { asset_id: string }[]) => xs.map(x => x.asset_id).join(', ')
+  return (
+    <Card className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionLabel>Safety functions</SectionLabel>
+        {safety.safety_critical && (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: cssVar('danger') }}>
+            <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />Safety-critical
+          </span>
+        )}
+      </div>
+      {safety.touches_safety_function ? (
+        <ul className="text-sm text-white/65 space-y-1">
+          {safety.shut_down_by.length > 0 && (
+            <li><span className="tabular-nums text-white/85">{assetId}</span> is tripped by <span className="tabular-nums text-white/85">{ids(safety.shut_down_by)}</span>: the change touches an emergency-shutdown function.</li>
+          )}
+          {safety.shuts_down.length > 0 && (
+            <li><span className="tabular-nums text-white/85">{assetId}</span> shuts down <b className="text-white/85">{safety.shuts_down.length}</b> assets: <span className="tabular-nums text-white/80">{ids(safety.shuts_down)}</span>.</li>
+          )}
+          <li>A functional-safety engineer should confirm the SIL is unaffected before implementation.</li>
+        </ul>
+      ) : (
+        <p className="text-sm text-white/55">No emergency-shutdown link is recorded for {assetId} in the knowledge graph.</p>
+      )}
+      <WhyToggle why={why} focus={['safety']} label="Why this safety check?" />
+    </Card>
+  )
+}
+
 function WhatHappens({ c }: { c: CaseRecord }) {
   const w = c.what_happens
   const why = c.why_trust
   const reach = w.reach
   return (
     <div className="space-y-3">
+      {w.intake && <RequestCompleteness intake={w.intake} why={why} />}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {w.safety && <SafetyFunctions safety={w.safety} assetId={c.request.asset_id} why={why} />}
         <Card className="space-y-2">
           <SectionLabel>Equipment and dependencies</SectionLabel>
           {w.asset ? (
