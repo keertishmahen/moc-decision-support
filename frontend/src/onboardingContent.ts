@@ -183,8 +183,17 @@ export const VALUES = {
 }
 
 export const FOOTER = {
-  headline: 'Ready to assess your first change?',
-  body: 'Open the platform and run the MoC-002 example, or describe a change of your own.',
+  eyebrow: 'Assess a change',
+  headline: 'Put one change through the platform.',
+  body: 'Describe a change, or load the MoC-002 example in Change Case. You will see what it affects, who should decide, and the evidence behind the recommendation.',
+  secondary: 'Open Change Case',
+  path: [
+    { title: 'Describe the change', note: 'Type, asset and proposal' },
+    { title: 'See the impacts', note: 'From the knowledge graph' },
+    { title: 'Assess the risk', note: 'HAZOP, PSSR and approvers' },
+    { title: 'Who should decide', note: 'AI-led, AI-supported or human-led' },
+    { title: 'Sign the record', note: 'A named person approves' },
+  ],
   blurb: 'Change intelligence for one FCC unit: a knowledge graph, specialist agents and a transparent decision-allocation model, with a person deciding.',
   safeguards: ['Synthetic demonstration data', 'Advice, not decision authority', 'Evidence and assumptions shown', 'Model not yet calibrated'],
   line: 'MoC Intelligence Platform · SRG – Symmetra Systems Design Studio',

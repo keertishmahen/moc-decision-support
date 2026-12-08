@@ -10,6 +10,7 @@ import {
   pathOnboarding,
   replace,
   tabIndex,
+  PATH_CHANGE_CASE,
   PATH_LANDING,
 } from './navigation'
 import { PAGES } from './nav'
@@ -82,6 +83,13 @@ export default function App() {
     navigate(PATH_LANDING)
   }
 
+  const openChangeCase = () => {
+    writeFlag(ONBOARDING_STORAGE_KEY, true)
+    setActiveTab(tabIndex(PATH_CHANGE_CASE))
+    setShowOnboarding(false)
+    navigate(PATH_CHANGE_CASE)
+  }
+
   const reopenAbout = () => {
     setDrawerOpen(false)
     setShowOnboarding(true)
@@ -112,7 +120,7 @@ export default function App() {
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.35 }}
         >
-          <Onboarding onEnter={enterPlatform} />
+          <Onboarding onEnter={enterPlatform} onOpenCase={openChangeCase} />
         </motion.div>
       ) : (
         // Opacity only: a transform here would turn the fixed drawer and orbs into
