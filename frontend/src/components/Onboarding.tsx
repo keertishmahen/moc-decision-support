@@ -396,7 +396,10 @@ export default function Onboarding({ onEnter, onOpenCase }: Props) {
           <div className="relative grid items-center gap-10 px-6 py-12 md:grid-cols-[1.1fr_1fr] md:gap-12 md:px-12 md:py-14">
             <div>
               <div className="onb-cta-eyebrow text-[12px] font-semibold uppercase tracking-[0.2em]">{FOOTER.eyebrow}</div>
-              <h2 className="mt-3 max-w-md text-3xl font-semibold leading-[1.1] tracking-tight text-white md:text-5xl">{FOOTER.headline}</h2>
+              <h2 className="mt-3 max-w-md text-3xl font-semibold leading-[1.1] tracking-tight text-white md:text-5xl">
+                {FOOTER.headline.lead}<br />
+                <span className="onb-cta-gradient">{FOOTER.headline.accent}</span>
+              </h2>
               <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/65">{FOOTER.body}</p>
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <button type="button" onClick={onEnter} className="onb-cta-btn px-6 py-3 text-[15px]">

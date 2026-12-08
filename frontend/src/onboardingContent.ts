@@ -184,7 +184,7 @@ export const VALUES = {
 
 export const FOOTER = {
   eyebrow: 'Assess a change',
-  headline: 'Put one change through the platform.',
+  headline: { lead: 'Put one change', accent: 'through the platform.' },
   body: 'Describe a change, or load the MoC-002 example in Change Case. You will see what it affects, who should decide, and the evidence behind the recommendation.',
   secondary: 'Open Change Case',
   path: [
