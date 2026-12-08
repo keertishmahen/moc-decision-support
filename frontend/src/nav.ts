@@ -5,7 +5,7 @@
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import {
-  Bot, CircleDollarSign, ClipboardList, GitBranch, LayoutDashboard, Scale, TriangleAlert, Workflow,
+  Bot, CircleDollarSign, ClipboardList, LayoutDashboard, Scale, TriangleAlert, Workflow,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -54,11 +54,8 @@ export const PAGES: Page[] = [
     description: 'Ask about the plant, its assets and past changes',
     component: lazy(() => import('./tabs/MoCBot')),
   },
-  {
-    id: 'process', path: '/app/process', label: 'Process Intelligence', group: 'Intelligence', icon: GitBranch,
-    description: 'Connectivity, downtime propagation and agent reasoning',
-    component: lazy(() => import('./tabs/ProcessIntelligence')),
-  },
+  // Process Intelligence (tabs/ProcessIntelligence.tsx) is hidden from the app; its connectivity and
+  // downtime views remain in MoCBot. To restore it, add back an entry with path '/app/process'.
   {
     id: 'allocation', path: '/app/allocation', label: 'Decision Allocation', group: 'Intelligence', icon: Scale,
     description: 'Whether a change should be AI-led, AI-supported or human-led',

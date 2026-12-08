@@ -126,7 +126,6 @@ export const CAPABILITIES: {
   { icon: 'risk', tone: 'danger', title: 'Risk & Impact', body: 'See the hazards, the directly and indirectly affected assets, and the mitigations for a proposed change.' },
   { icon: 'cost', tone: 'highlight', title: 'Cost Predictor', body: 'Indicative cost and downtime estimates with their ranges. Illustrative until benchmarked.' },
   { icon: 'bot', tone: 'node-hazop', title: 'MoCBot', body: 'Ask questions across change records, HAZOP, PSSR and lessons learned, answered from the knowledge graph.' },
-  { icon: 'process', tone: 'node-category', title: 'Process Intelligence', body: 'Trace asset connectivity and see how downtime propagates through the unit.' },
   {
     icon: 'allocation', tone: 'ok', title: 'Decision Allocation',
     body: 'Eight characteristics scored for risk, complexity, uncertainty and impact, giving an AI-led, AI-supported or human-led recommendation.',
