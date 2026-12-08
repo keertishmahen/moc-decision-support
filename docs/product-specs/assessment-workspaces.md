@@ -10,7 +10,7 @@ description) is shared across Smart Form, Risk and Cost.
 | **Risk & Impact** | Same | Top risks with severity, directly and indirectly affected assets, conditions at risk, HAZOP / PSSR, mitigations, overall rating | Graph, vector store, AI |
 | **Cost Predictor** | Same + asset category, risk level | Cost and downtime estimates with ranges, feature values, AI explanation | Graph, model files, AI (explanation only) |
 | **MoCBot** | A question | A grounded answer; the graph neighbourhood and retrieved MoCs | Graph, vector store, AI |
-| **Process Intelligence** | An asset, or a question | Connectivity and topology; downtime propagation; multi-step agent answers | Graph; AI for the agent |
+| **Process Intelligence** (hidden from navigation since Dec 2026; page kept in `tabs/ProcessIntelligence.tsx`) | An asset, or a question | Connectivity and topology; downtime propagation; multi-step agent answers. Still available through MoCBot's Process Connectivity and Downtime Propagation panels, Agent mode, and the API | Graph; AI for the agent |
 
 ## Rules common to all
 
