@@ -28,26 +28,29 @@ export const HERO = {
   trust: 'Decision-support prototype · Synthetic FCC demonstration data',
 }
 
-/** The hero preview: figures from a real run of the MoC-002 example case. */
+/**
+ * The hero preview: the recorded MoC-009 case (emergency shutdown procedure update). Every figure
+ * comes from the knowledge graph or the allocation model's reference case; no run counts are shown.
+ */
 export const PREVIEW = {
   label: 'Change Case',
-  example: 'Example · MoC-002',
-  asset: 'FV-103',
-  changeType: 'Instrumentation',
-  title: 'Replace FV-103 with a smart control valve',
+  example: 'Recorded case · MoC-009',
+  asset: 'ESD-SYS',
+  changeType: 'Procedural',
+  title: 'Revise the emergency shutdown procedure',
   rows: [
-    { icon: 'reach' as const, text: '11 assets reached · critical R-201' },
-    { icon: 'risk' as const, text: 'Risk Medium · HAZOP and PSSR required' },
+    { icon: 'reach' as const, text: 'Shuts down 5 assets · R-201, RG-401, SV-204' },
+    { icon: 'risk' as const, text: 'Risk High · HAZOP and PSSR required · no shutdown' },
   ],
-  agents: '8 agents · 47 evidence items',
+  agents: '8 agents · operator training and drill',
   chips: {
-    allocation: 'AI-supported · II/II/II',
+    allocation: 'Human-led · III/III/III',
     verified: 'Checked against the knowledge graph',
-    approval: 'Approval checkpoint · accountable approver',
+    approval: 'Named engineer leads · HSE Manager approves',
   },
   scores: [
-    { label: '1 conflict', tone: 'danger' as Token },
-    { label: '5 checkpoints', tone: 'accent2' as Token },
+    { label: 'People consequence 5 / 5', tone: 'danger' as Token },
+    { label: 'Every axis at its maximum', tone: 'accent2' as Token },
   ],
 }
 
