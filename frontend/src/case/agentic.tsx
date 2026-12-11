@@ -22,6 +22,9 @@ import { shortName } from './run'
 
 const LABEL = 'text-[11px] font-semibold uppercase tracking-widest text-white/45'
 
+/** Work Package card hidden for now; the agent still runs on the server. Set true to show it again. */
+export const SHOW_WORK_PACKAGE = false
+
 // ── Case memory (this browser only) ───────────────────────────────────────────
 
 /** What the page remembers from the last run, to say what changed. */
@@ -76,7 +79,7 @@ export function snapshot(c: CaseRecord): Snapshot {
     strength: c.what_happens.recommendation?.strength ?? null,
     findings: why.findings.map(f => f.statement),
     gaps: [...why.missing, ...why.uncertainties, ...why.assumptions].map(g => g.text),
-    jobs: (c.what_happens.work_package?.jobs ?? []).map(j => j.title),
+    jobs: SHOW_WORK_PACKAGE ? (c.what_happens.work_package?.jobs ?? []).map(j => j.title) : [],
   }
 }
 
@@ -369,7 +372,7 @@ function opening(c: CaseRecord, review: HumanReview): Msg[] {
     out.push({ id: msgId++, role: 'agent', agent: 'recommendation', tone: 'accent',
       text: `I recommend ${w.recommendation.recommended}: ${w.recommendation.title} (${w.recommendation.strength}). Ask me why, or what would change it.` })
   }
-  if (w.work_package?.count) {
+  if (SHOW_WORK_PACKAGE && w.work_package?.count) {
     out.push({ id: msgId++, role: 'agent', agent: 'work_package', tone: 'accent',
       text: `I drafted ${w.work_package.count} jobs for ${w.work_package.owners.length} owner roles. Ask me to change any draft.` })
   }

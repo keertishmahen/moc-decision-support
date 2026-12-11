@@ -22,7 +22,7 @@ import {
   ActivityFeed, AgentPanel, CheckpointList, ReviewForm, WhyPanel, WhyToggle, downloadJson, emptyReview, printLight,
 } from '../case/components'
 import {
-  ChangedSinceLastRun, ClarificationList, CopilotPanel, MemoryCard, RecommendationCard, WorkPackageCard,
+  ChangedSinceLastRun, ClarificationList, CopilotPanel, MemoryCard, RecommendationCard, SHOW_WORK_PACKAGE, WorkPackageCard,
   diffSnapshots, loadMemory, memoryInput, saveMemory, snapshot, type StoredMemory,
 } from '../case/agentic'
 
@@ -204,7 +204,7 @@ export default function ChangeCase() {
   const elapsed = caseRun.startedAt ? Math.max(0, Math.round((now - caseRun.startedAt) / 1000)) : 0
 
   // The agentic part: jobs with the engineer's edited drafts, clarifications not yet applied, and what changed.
-  const jobs = (c?.what_happens.work_package?.jobs ?? []).map(j => ({ ...j, draft: review.drafts?.[j.id] ?? j.draft }))
+  const jobs = (SHOW_WORK_PACKAGE ? c?.what_happens.work_package?.jobs ?? [] : []).map(j => ({ ...j, draft: review.drafts?.[j.id] ?? j.draft }))
   const applied = c?.request.clarifications ?? []
   const pending = c && caseMemory ? caseMemory.clarifications.filter(t => !applied.includes(t)) : []
   const changes = c && caseMemory?.previous && caseMemory.last?.run_id === c.run_id ? diffSnapshots(caseMemory.previous, caseMemory.last) : null
@@ -343,11 +343,11 @@ export default function ChangeCase() {
           </section>
 
           {/* ── 3 · What to do next ── */}
-          {(c.what_happens.recommendation || c.what_happens.work_package) && (
+          {(c.what_happens.recommendation || (SHOW_WORK_PACKAGE && c.what_happens.work_package)) && (
             <section className="space-y-3">
               <h3 className="text-base font-bold text-white">3 · What should we do next?</h3>
               {c.what_happens.recommendation && <RecommendationCard rec={c.what_happens.recommendation} why={why} />}
-              {c.what_happens.work_package && c.what_happens.work_package.count > 0 && (
+              {SHOW_WORK_PACKAGE && c.what_happens.work_package && c.what_happens.work_package.count > 0 && (
                 <WorkPackageCard wp={c.what_happens.work_package} review={review} onToggle={toggleCheckpoint}
                   onDraft={setDraft} names={names} why={why} />
               )}
