@@ -3,9 +3,10 @@ modules/agents/supervisor.py — runs the agents and assembles the case record.
 
     stage 1  Intake & Completeness | Knowledge Retrieval |
              Impact & Dependency  |  Safety-Critical & SIS        (in parallel)
-    stage 2  Risk Assessment      |  Review Requirements          (in parallel)
+    stage 2  Risk Assessment | Review Requirements | Memory       (in parallel)
     stage 3  Cost & Downtime      |  Decision Allocation          (in parallel; need stage 2)
-    stage 4  Verification                                           (reads everything)
+    stage 4  Verification                                           (reads everything so far)
+    stage 5  Recommendation       |  Work Package                 (in parallel; act on the verified case)
 
 A failing agent is recorded as failed and the case continues; agents that need its result
 are skipped with a stated reason. The case record answers three questions: what happens,
@@ -98,7 +99,8 @@ class Supervisor:
         return {
             "run_id": run_id,
             "request": {"change_type": request.change_type, "asset_id": request.asset_id,
-                        "description": request.description, "moc_id": request.moc_id},
+                        "description": request.description, "moc_id": request.moc_id,
+                        "clarifications": list(request.clarifications)},
             "what_happens": self._what_happens(ctx),
             "who_decides": ctx.result("allocation"),
             "why_trust": why,
@@ -141,10 +143,16 @@ class Supervisor:
         retrieval = ctx.result("retrieval") or {}
         intake = ctx.result("intake")
         safety = ctx.result("safety")
+        memory = ctx.result("memory")
+        recommendation = ctx.result("recommendation")
+        work_package = ctx.result("work_package")
         facts = impact.get("facts") or {}
         return to_jsonable({
             "intake": intake,
             "safety": safety,
+            "memory": memory,
+            "recommendation": recommendation,
+            "work_package": work_package,
             "asset": facts.get("asset"),
             "areas": facts.get("areas"),
             "esd_target": facts.get("esd_target"),

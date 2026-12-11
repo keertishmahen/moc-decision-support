@@ -47,7 +47,7 @@ class KnowledgeRetrievalAgent(Agent):
 
     def run(self, ctx: RunContext) -> Tuple[AgentContribution, Any]:
         req, L = ctx.request, ctx.ledger
-        context = ctx.tools.get("rag").get_raw_context(req.description, asset_id=req.asset_id,
+        context = ctx.tools.get("rag").get_raw_context(req.text, asset_id=req.asset_id,
                                                         change_type=req.change_type, moc_id=req.moc_id)
         c = self.spec.contribution()
         hits = context.get("vector_hits") or []
@@ -175,7 +175,7 @@ class RiskAgent(Agent):
 
     def run(self, ctx: RunContext) -> Tuple[AgentContribution, Any]:
         req, L = ctx.request, ctx.ledger
-        r = ctx.tools.get("risk_engine").analyse(req.change_type, req.asset_id, req.description)
+        r = ctx.tools.get("risk_engine").analyse(req.change_type, req.asset_id, req.text)
         c = self.spec.contribution(status=status_from(r.get("llm_status"), r.get("graph_status")))
         llm_ev = L.cite(SourceKind.LLM_INTERPRETATION, "LLM:risk-analysis", "Risk analysis by the language model",
                         "structured output, schema-validated")
@@ -211,7 +211,7 @@ class ReviewRequirementsAgent(Agent):
 
     def run(self, ctx: RunContext) -> Tuple[AgentContribution, Any]:
         req, L = ctx.request, ctx.ledger
-        s = ctx.tools.get("smart_forms").get_prefill_suggestions(req.change_type, req.asset_id, req.description)
+        s = ctx.tools.get("smart_forms").get_prefill_suggestions(req.change_type, req.asset_id, req.text)
         c = self.spec.contribution(status=status_from(s.get("llm_status"), s.get("graph_status")))
         llm_ev = L.cite(SourceKind.LLM_INTERPRETATION, "LLM:review-requirements", "Review suggestions by the language model",
                         "structured output, schema-validated")
@@ -259,7 +259,7 @@ class CostAgent(Agent):
         if rating not in RATINGS:
             c.gaps.append(Gap("assumption", self.spec.id, "No risk rating was available; the cost model was given 'Medium'."))
             rating = "Medium"
-        p = ctx.tools.get("cost_predictor").predict(req.change_type, req.asset_id, category, rating, req.description)
+        p = ctx.tools.get("cost_predictor").predict(req.change_type, req.asset_id, category, rating, req.text)
         c.status = status_from(p.get("llm_status"), p.get("graph_status"))
         model_ev = L.cite(SourceKind.ML_MODEL, "Model:cost-downtime", "Cost and downtime model",
                           str(p.get("models_used") or ""))
@@ -313,7 +313,7 @@ class AllocationAgent(Agent):
                                                           "the AI agents' HAZOP/PSSR suggestions were not needed as inputs."))
             record_allocation(assessment, ctx.ledger, c)
             return c, assessment
-        assessment = service.assess_change(req.change_type, req.asset_id, req.description,
+        assessment = service.assess_change(req.change_type, req.asset_id, req.text,
                                            hazop_required=hazop, pssr_required=pssr)
         if hazop is None:
             c.gaps.append(Gap("uncertainty", self.spec.id, "The Risk and Review agents did not agree on whether a HAZOP is "

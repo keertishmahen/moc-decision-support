@@ -100,10 +100,61 @@ export interface WhatHappens {
     risk_level_used: string | null; llm_status: string | null
   }
   similar_changes: { moc_id: string; similarity: number | null; title: string | null }[]
+  memory?: CaseMemoryResult | null
+  recommendation?: Recommendation | null
+  work_package?: WorkPackage | null
 }
+
+// ── Memory agent: what past changes on the plant taught, and this case's history ──
+export interface PastChange {
+  moc_id: string; title: string | null; change_type: string | null; assets: string[]
+  why: string[]; relevance: number
+  cost_overrun_pct: number | null; manhours_overrun_pct: number | null
+  rework: boolean; incidents: { incident_id: string; description: string | null }[]
+  delays: { wo_id: string; reason: string; hours: number }[]
+  lessons: string[]; results: string[]
+}
+
+export interface CaseMemoryResult {
+  past: PastChange[]
+  summary: {
+    count: number; cost_overrun_pct: number | null; cost_overrun_range: [number, number] | null
+    manhours_overrun_pct: number | null; rework: number; incidents: number
+    delays: { wo_id: string; reason: string; hours: number; moc_id: string }[]
+  } | null
+  case: { prior_runs: number; last_run_at: string | null; settled: string[]; clarifications: string[] }
+}
+
+// ── Recommendation agent: ranked courses of action (fixed rules, a person chooses) ──
+export type Strength = 'strong' | 'moderate' | 'weak'
+
+export interface RecommendationOption {
+  id: 'A' | 'B' | 'C' | 'D'; title: string; rank: number; score: number
+  actions: string[]; offered_because: string
+  residual_risk: number; downtime_points: number; delay: number; open_items: number
+}
+
+export interface Recommendation {
+  recommended: RecommendationOption['id']; title: string; strength: Strength; strength_reason: string
+  options: RecommendationOption[]; what_would_change: string[]; allocation: string | null
+  open_items: { questions: string[]; conflicts: number; failed_agents: string[] }
+}
+
+// ── Work Package agent: drafted jobs, never sent ──
+export interface Job {
+  id: string; key: string; title: string; owner_role: string; when: string; why: string
+  draft: string; evidence: string[]; from_agents: string[]
+}
+
+export interface WorkPackage { jobs: Job[]; count: number; owners: string[] }
+
+/** What this browser remembers about earlier runs of the same change (sent with each run). */
+export interface CaseMemoryInput { prior_runs: number; last_run_at: string | null; settled: string[] }
 
 export interface CaseRequest {
   change_type: string; asset_id: string; description: string; moc_id?: string | null
+  clarifications?: string[]
+  memory?: CaseMemoryInput | null
 }
 
 export interface CaseRecord {
@@ -126,7 +177,8 @@ export interface HumanReview {
   role: string
   decision: '' | 'accept' | 'accept_with_changes' | 'reject' | 'escalate'
   notes: string
-  checked: string[]          // checkpoint ids the reviewer has dealt with
+  checked: string[]          // checkpoint ids (H…) and work-package jobs (J…) the reviewer has dealt with
+  drafts?: Record<string, string>   // job id -> draft text the engineer replaced in the conversation
   recorded_at: string | null
 }
 
@@ -145,6 +197,40 @@ export const getCaseAgents = () => api.get<AgentRegistry>('/case/agents').then(r
 
 export const assessCase = (body: CaseRequest) =>
   api.post<CaseRecord>('/case/assess', body, { timeout: 300_000 }).then(r => r.data)
+
+// ── Case Copilot: one conversational turn over an assessed case ──
+export type CopilotAction = 'answer' | 'clarify' | 'draft' | 'resolve'
+
+export interface CopilotReply {
+  action: CopilotAction; text: string; cites: string[]; unverified_cites: string[]
+  clarification: string; job_id: string; draft: string; checkpoint_id: string
+  notes: string[]; grounded: boolean; llm_status: 'ok' | 'unavailable'
+}
+
+export interface Turn { role: 'engineer' | 'copilot'; text: string }
+
+/** The compact case the copilot may use; the server checks every id it cites against this. */
+export function copilotContext(c: CaseRecord, jobs: Job[]) {
+  const why = c.why_trust
+  const rec = c.what_happens.recommendation
+  const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+  return {
+    allocation: c.who_decides?.result?.allocation_label ? clip(c.who_decides.result.allocation_label, 40) : null,
+    recommendation: rec ? {
+      title: clip(rec.title, 200), strength: rec.strength, strength_reason: clip(rec.strength_reason, 400),
+      options: rec.options.slice(0, 6).map(o => clip(`${o.id} ${o.title} (score ${o.score})`, 200)),
+    } : null,
+    findings: why.findings.slice(0, 250).map(f => ({ id: f.id, agent: f.agent, statement: clip(f.statement, 600), verification: f.verification })),
+    checkpoints: why.checkpoints.slice(0, 60).map(k => ({ id: k.id, what: clip(k.what, 600), role: clip(k.role, 80) })),
+    gaps: [...why.missing, ...why.uncertainties, ...why.assumptions].slice(0, 120)
+      .map(g => ({ agent: g.agent, kind: g.kind, text: clip(g.text, 400) })),
+    jobs: jobs.slice(0, 20).map(j => ({ id: j.id, title: clip(j.title, 120), owner_role: clip(j.owner_role, 80), draft: clip(j.draft, 4000) })),
+  }
+}
+
+export const converse = (body: {
+  request: CaseRequest; context: ReturnType<typeof copilotContext>; message: string; history: Turn[]
+}) => api.post<CopilotReply>('/case/converse', body, { timeout: 120_000 }).then(r => r.data)
 
 /** Raised for an answer from the server (bad input, failed run): not worth retrying without streaming. */
 class CaseServerError extends Error {}

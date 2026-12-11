@@ -3,21 +3,25 @@ api/routes/case.py — multi-agent change assessment ("Change Case").
 
 POST /api/case/assess runs the agent line-up on one proposed change and returns a case
 record that answers: what happens, who should decide, and why the recommendation can be
-trusted (provenance). Read-only: nothing is written to the knowledge graph.
+trusted (provenance). POST /api/case/converse is the Case Copilot: one conversational turn
+about an assessed case. Read-only: nothing is written to the knowledge graph or stored on
+the server (case memory and the conversation stay in the engineer's browser).
 """
 from __future__ import annotations
 
 import json
 import queue
 import threading
-from typing import Iterator, Optional
+from typing import Iterator, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+from typing_extensions import Annotated
 
 from api.errors import json_safe, to_http_error
 from modules.agents import ChangeRequest, Supervisor, Toolbox, registry
+from modules.agents.copilot import reply as copilot_reply
 
 router = APIRouter(prefix="/api/case", tags=["change-case"])
 
@@ -74,11 +78,79 @@ def set_supervisor(supervisor: Optional[Supervisor]) -> None:
     _supervisor = supervisor
 
 
+def _text(n: int):
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=n)]
+
+
+class CaseMemory(BaseModel):
+    """Case memory kept in the engineer's browser and sent with each run."""
+    prior_runs: int = Field(0, ge=0, le=1000)
+    last_run_at: Optional[_text(40)] = None
+    settled: List[_text(300)] = Field(default_factory=list, max_length=30)
+
+
 class CaseRequest(BaseModel):
     change_type: str = Field(..., min_length=2, max_length=120)
     asset_id: str = Field(..., min_length=2, max_length=40)
     description: str = Field(..., min_length=5, max_length=4000)
     moc_id: Optional[str] = Field(None, max_length=20)
+    clarifications: List[_text(500)] = Field(default_factory=list, max_length=10)
+    memory: Optional[CaseMemory] = None
+
+
+class CaseFinding(BaseModel):
+    id: _text(12)
+    agent: _text(40) = ""
+    statement: _text(600) = ""
+    verification: _text(20) = ""
+
+
+class CaseCheckpoint(BaseModel):
+    id: _text(8)
+    what: _text(600) = ""
+    role: _text(80) = ""
+
+
+class CaseGap(BaseModel):
+    agent: _text(40) = ""
+    kind: _text(20) = ""
+    text: _text(400) = ""
+
+
+class CaseJob(BaseModel):
+    id: _text(8)
+    title: _text(120) = ""
+    owner_role: _text(80) = ""
+    draft: _text(4000) = ""
+
+
+class CaseRecommendation(BaseModel):
+    title: _text(200) = ""
+    strength: _text(20) = ""
+    strength_reason: _text(400) = ""
+    options: List[_text(200)] = Field(default_factory=list, max_length=6)
+
+
+class CaseContext(BaseModel):
+    """The part of an assessed case the copilot may talk about (sent by the client; nothing is stored)."""
+    allocation: Optional[_text(40)] = None
+    recommendation: Optional[CaseRecommendation] = None
+    findings: List[CaseFinding] = Field(default_factory=list, max_length=250)
+    checkpoints: List[CaseCheckpoint] = Field(default_factory=list, max_length=60)
+    gaps: List[CaseGap] = Field(default_factory=list, max_length=120)
+    jobs: List[CaseJob] = Field(default_factory=list, max_length=20)
+
+
+class Turn(BaseModel):
+    role: Literal["engineer", "copilot"]
+    text: _text(1500)
+
+
+class ConverseRequest(BaseModel):
+    request: CaseRequest
+    context: CaseContext
+    message: str = Field(..., min_length=1, max_length=1000)
+    history: List[Turn] = Field(default_factory=list, max_length=12)
 
 
 @router.get("/agents")
@@ -88,8 +160,12 @@ def case_agents():
 
 
 def _change(req: CaseRequest) -> ChangeRequest:
+    mem = req.memory or CaseMemory()
     return ChangeRequest(change_type=req.change_type.strip(), asset_id=req.asset_id.strip(),
-                         description=req.description.strip(), moc_id=(req.moc_id or "").strip() or None)
+                         description=req.description.strip(), moc_id=(req.moc_id or "").strip() or None,
+                         clarifications=tuple(c for c in req.clarifications if c),
+                         prior_runs=mem.prior_runs, last_run_at=mem.last_run_at,
+                         settled=tuple(x for x in mem.settled if x))
 
 
 @router.post("/assess")
@@ -132,3 +208,19 @@ def case_assess_stream(req: CaseRequest):
 
     return StreamingResponse(lines(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/converse")
+def case_converse(req: ConverseRequest):
+    """Case Copilot: one conversational turn about an assessed case. The reply is one action
+    (answer, clarify, draft or resolve) with the ids it cites; a clarification is only applied,
+    and the agents only re-run, when the engineer chooses to. Stateless and read-only."""
+    try:
+        context = req.context.model_dump()
+        context["request"] = {"change_type": req.request.change_type, "asset_id": req.request.asset_id,
+                              "description": req.request.description, "clarifications": req.request.clarifications}
+        return json_safe(copilot_reply(context, req.message.strip(), [t.model_dump() for t in req.history]))
+    except HTTPException:
+        raise
+    except Exception as e:                                       # noqa: BLE001 — mapped to a clean status
+        raise to_http_error(e) from e

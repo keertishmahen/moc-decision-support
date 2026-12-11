@@ -12,6 +12,8 @@ from core.provenance import Basis, SourceKind
 
 from .base import Agent, AgentSpec
 from .intake import IntakeAgent
+from .memory import MemoryAgent
+from .recommendation import RecommendationAgent
 from .safety import SafetyAgent
 from .specialists import (
     AllocationAgent,
@@ -22,6 +24,7 @@ from .specialists import (
     RiskAgent,
 )
 from .verifier import VerificationAgent
+from .work_package import WorkPackageAgent
 
 SUPERVISOR = AgentSpec(
     id="supervisor", name="Supervisor",
@@ -35,7 +38,8 @@ SUPERVISOR = AgentSpec(
 
 def build_agents() -> List[Agent]:
     return [IntakeAgent(), KnowledgeRetrievalAgent(), ImpactAgent(), SafetyAgent(), RiskAgent(),
-            ReviewRequirementsAgent(), CostAgent(), AllocationAgent(), VerificationAgent()]
+            ReviewRequirementsAgent(), MemoryAgent(), CostAgent(), AllocationAgent(), VerificationAgent(),
+            RecommendationAgent(), WorkPackageAgent()]
 
 
 def stages(agents: List[Agent]) -> List[List[Agent]]:
@@ -56,6 +60,13 @@ def registry() -> Dict:
              "use": "Later stages read earlier results from a shared case record (blackboard)."},
             {"id": "verifier", "name": "Independent verifier (critic)",
              "use": "A rule-based agent checks the language-model agents against the knowledge graph."},
+            {"id": "memory", "name": "Memory",
+             "use": "Plant memory from past changes in the graph, and case memory from the engineer's earlier runs."},
+            {"id": "act", "name": "Recommend and act",
+             "use": "Rule-based agents rank the courses of action and draft the work package; a person chooses and sends."},
+            {"id": "conversation", "name": "Conversational loop (Case Copilot)",
+             "use": "The engineer answers the agents' questions and asks about the case; answers cite findings, "
+                    "and a re-run happens only when the engineer applies it."},
             {"id": "human", "name": "Human in the loop",
              "use": "Every case ends with human checkpoints; allocation is advice, not decision authority."},
         ],

@@ -40,6 +40,9 @@ fixing now; remove it in the change that fixes it. Scheduled work is in
 | Retrieval runs three times per case | The Retrieval, Risk and Review agents each call the RAG pipeline; sharing one result would cut several seconds | `modules/agents/specialists.py`, `modules/risk_engine.py`, `modules/smart_forms.py` |
 | Verifier checks identifiers, not meaning | It checks named assets, P&ID tags, HAZOP/PSSR flags and the risk rating; free-text claims stay unverified | `modules/agents/verifier.py` |
 | Change Case review is browser-only | No server record of who reviewed what; storing it needs authentication first | `frontend/src/tabs/ChangeCase.tsx` |
+| Case memory is browser-only | Earlier runs, clarifications and settled items are kept per asset and change type in one browser; sharing them across engineers needs server storage with authentication and an audit log | `frontend/src/case/agentic.tsx` |
+| Recommendation weights are set, not fitted | Option scores use fixed weights in one config file; nothing is calibrated against outcomes or the engineer's choices | `modules/agents/config/recommendation.json` |
+| Copilot replies are not evaluated | Cited ids are checked against the case; whether the reply is right is not measured | `modules/agents/copilot.py` |
 | A case run cannot be cancelled | Closing the stream does not stop the agents; the worker thread runs to the end | `api/routes/case.py` |
 | Heavy chat turns | Cost/downtime questions build a new predictor (new clients, nested model call) | `modules/nlp_chatbot.py` |
 

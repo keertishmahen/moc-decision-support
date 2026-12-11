@@ -1,11 +1,14 @@
 /**
- * Change Case — one engineering change, three questions:
- *   1. What happens if we make it?   2. Who should make the decision?   3. Why trust the recommendation?
+ * Change Case — one engineering change, four questions:
+ *   1. What happens if we make it?   2. Who should make the decision?
+ *   3. What should we do next?       4. Why trust the recommendation?
  *
- * The backend's agents reuse the platform's existing analyses; a verifier checks them; a person
- * records the review. Nothing is decided here and nothing is stored on the server.
+ * The backend's agents reuse the platform's existing analyses, recall past changes, rank the
+ * courses of action and draft the jobs; a verifier checks them; the engineer resolves open items
+ * with the Case Copilot and re-runs; a person records the review. Nothing is decided here and
+ * nothing is stored on the server: case memory and the review live in this browser.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, FileJson, Printer, ShieldAlert, Workflow, X } from 'lucide-react'
 import { Btn, CIBar, Card, ErrorBox, FlagTile, KpiCard, RiskBadge, SectionLabel, Select, Spinner, Textarea } from '../components/ui'
@@ -14,10 +17,16 @@ import { navigate, pathForTab, TAB_PATHS } from '../navigation'
 import { useStore } from '../store'
 import { cssVar } from '../theme/palette'
 import { AllocationBanner } from '../allocation/components'
-import { getCaseAgents, streamCase, type CaseRecord, type HumanReview } from '../case/api'
+import { getCaseAgents, streamCase, type CaseRecord, type CaseRequest, type HumanReview } from '../case/api'
 import {
   ActivityFeed, AgentPanel, CheckpointList, ReviewForm, WhyPanel, WhyToggle, downloadJson, emptyReview, printLight,
 } from '../case/components'
+import {
+  ChangedSinceLastRun, ClarificationList, CopilotPanel, MemoryCard, RecommendationCard, WorkPackageCard,
+  diffSnapshots, loadMemory, memoryInput, saveMemory, snapshot, type StoredMemory,
+} from '../case/agentic'
+
+const MAX_CLARIFICATIONS = 10
 
 const ALLOCATION_TAB = TAB_PATHS.indexOf('/app/allocation')
 
@@ -80,37 +89,89 @@ export default function ChangeCase() {
     setExampleMoc(EXAMPLE.moc_id)
   }
 
+  // Case memory, per asset and change type, in this browser. `tick` re-reads it after a write.
+  const [tick, setTick] = useState(0)
+  const updateMemory = (assetId: string, changeType: string, fn: (m: StoredMemory) => StoredMemory) => {
+    saveMemory(assetId, changeType, fn(loadMemory(assetId, changeType)))
+    setTick(t => t + 1)
+  }
+  const formMemory = useMemo(() => loadMemory(currentChange.assetId, currentChange.changeType),
+    [currentChange.assetId, currentChange.changeType, tick])
+  const caseMemory = useMemo(() => (caseRecord ? loadMemory(caseRecord.request.asset_id, caseRecord.request.change_type) : null),
+    [caseRecord?.run_id, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Runs through the store, so progress keeps arriving if the user switches tabs. */
-  const assess = async () => {
+  const runCase = async (base: CaseRequest) => {
     const reg = registry.data
     if (!reg || running) return
     const names = Object.fromEntries([reg.supervisor, ...reg.agents].map(a => [a.id, a.name]))
+    const memory = loadMemory(base.asset_id, base.change_type)
     const store = useStore.getState()
     store.startCaseRun(reg.stages.flat())
     try {
       const record = await streamCase(
-        {
-          change_type: currentChange.changeType,
-          asset_id: currentChange.assetId,
-          description: currentChange.description.trim(),
-          moc_id: exampleMoc,
-        },
+        { ...base, clarifications: memory.clarifications.slice(0, MAX_CLARIFICATIONS), memory: memoryInput(memory) },
         e => useStore.getState().applyCaseEvent(e, names),
         () => useStore.getState().caseRunFallback(),
       )
+      updateMemory(base.asset_id, base.change_type, m => ({
+        ...m, runs: m.runs + 1, last_run_at: new Date().toISOString(), previous: m.last, last: snapshot(record),
+      }))
       useStore.getState().finishCaseRun(record)
     } catch (err) {
       useStore.getState().failCaseRun(err)
     }
   }
 
+  const assess = () => runCase({
+    change_type: currentChange.changeType,
+    asset_id: currentChange.assetId,
+    description: currentChange.description.trim(),
+    moc_id: exampleMoc,
+  })
+
+  /** Re-run the assessed change (not whatever is in the form now) with the clarifications added since. */
+  const rerun = () => {
+    if (!caseRecord) return
+    const { change_type, asset_id, description, moc_id } = caseRecord.request
+    void runCase({ change_type, asset_id, description, moc_id })
+  }
+
+  const addClarification = (text: string) => {
+    if (!caseRecord) return
+    updateMemory(caseRecord.request.asset_id, caseRecord.request.change_type, m => ({
+      ...m, clarifications: m.clarifications.includes(text) ? m.clarifications : [...m.clarifications, text].slice(-MAX_CLARIFICATIONS),
+    }))
+  }
+
+  const removeClarification = (text: string) =>
+    updateMemory(currentChange.assetId, currentChange.changeType, m => ({ ...m, clarifications: m.clarifications.filter(x => x !== text) }))
+
   const updateReview = (r: HumanReview) => {
     setReview(r)
     if (caseRecord) saveReview(caseRecord.run_id, r)
   }
 
-  const toggleCheckpoint = (id: string) =>
-    updateReview({ ...review, checked: review.checked.includes(id) ? review.checked.filter(x => x !== id) : [...review.checked, id] })
+  /** Tick a checkpoint (H…) or a job (J…). Checkpoints the engineer settles are remembered for the next run. */
+  const toggleCheckpoint = (id: string) => {
+    const on = !review.checked.includes(id)
+    updateReview({ ...review, checked: on ? [...review.checked, id] : review.checked.filter(x => x !== id) })
+    const cp = caseRecord?.why_trust.checkpoints.find(k => k.id === id)
+    if (caseRecord && cp) {
+      updateMemory(caseRecord.request.asset_id, caseRecord.request.change_type, m => ({
+        ...m, settled: on ? [...m.settled.filter(s => s !== cp.what), cp.what].slice(-30) : m.settled.filter(s => s !== cp.what),
+      }))
+    }
+  }
+
+  const resolveCheckpoint = (id: string) => { if (!review.checked.includes(id)) toggleCheckpoint(id) }
+
+  const setDraft = (jobId: string, draft: string | null) => {
+    const drafts = { ...(review.drafts ?? {}) }
+    if (draft === null) delete drafts[jobId]
+    else drafts[jobId] = draft
+    updateReview({ ...review, drafts })
+  }
 
   const exportCase = () => {
     if (!caseRecord) return
@@ -142,6 +203,13 @@ export default function ChangeCase() {
   const agentsOk = why ? why.contributions.filter(x => x.status === 'ok').length : 0
   const elapsed = caseRun.startedAt ? Math.max(0, Math.round((now - caseRun.startedAt) / 1000)) : 0
 
+  // The agentic part: jobs with the engineer's edited drafts, clarifications not yet applied, and what changed.
+  const jobs = (c?.what_happens.work_package?.jobs ?? []).map(j => ({ ...j, draft: review.drafts?.[j.id] ?? j.draft }))
+  const applied = c?.request.clarifications ?? []
+  const pending = c && caseMemory ? caseMemory.clarifications.filter(t => !applied.includes(t)) : []
+  const changes = c && caseMemory?.previous && caseMemory.last?.run_id === c.run_id ? diffSnapshots(caseMemory.previous, caseMemory.last) : null
+  const sameChange = !!c && c.request.asset_id === currentChange.assetId && c.request.change_type === currentChange.changeType
+
   return (
     <div className="moc-case-grid grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-5">
       {/* ── Main column, top: the change ── */}
@@ -150,8 +218,9 @@ export default function ChangeCase() {
           <h2 className="text-lg font-bold text-white">Change Case</h2>
           <p className="text-sm text-white/50 mt-1">
             Describe one engineering change. Specialist agents reuse the platform&apos;s graph, risk, review, cost and allocation
-            analyses; a verification agent checks their claims; you review the result. Three questions are answered: what
-            happens, who should decide, and why the recommendation can be trusted.
+            analyses and recall what past changes taught; they rank the courses of action and draft the jobs in parallel; a
+            verification agent checks their claims. Answer the agents&apos; questions in the Case Copilot and re-run; you review the
+            result. Four questions are answered: what happens, who should decide, what to do next, and why it can be trusted.
           </p>
         </div>
 
@@ -163,6 +232,7 @@ export default function ChangeCase() {
           <Textarea label="Describe the proposed change" rows={3} value={currentChange.description}
             onChange={v => edit({ description: v })}
             placeholder="e.g. Replace FV-103 with a smart control valve to improve temperature regulation…" />
+          <ClarificationList items={formMemory.clarifications} applied={sameChange ? applied : []} onRemove={removeClarification} />
           <div className="flex flex-wrap items-center gap-3">
             <Btn onClick={assess} loading={running} disabled={tooShort || !registry.data}>
               <Workflow className="h-4 w-4" strokeWidth={1.75} />
@@ -200,6 +270,9 @@ export default function ChangeCase() {
         ) : registry.isLoading ? <Spinner text="Loading the agents…" /> : null}
         <div className="h-px bg-white/10" />
         <ActivityFeed entries={caseRun.activity} now={now} />
+        <div className="h-px bg-white/10" />
+        <CopilotPanel c={c && why ? c : null} review={review} jobs={jobs} names={names} pending={pending} running={running}
+          onClarify={addClarification} onResolve={resolveCheckpoint} onDraft={(id, d) => setDraft(id, d)} onRerun={rerun} />
         {registry.data && (
           <details className="group">
             <summary className="cursor-pointer list-none text-[11px] font-semibold uppercase tracking-widest text-white/45 hover:text-white/70">
@@ -242,6 +315,8 @@ export default function ChangeCase() {
             <KpiCard label="Human checkpoints" value={why.checkpoints.length} tone="accent2" />
           </div>
 
+          {changes && caseMemory?.previous && <ChangedSinceLastRun changes={changes} runs={caseMemory.runs} previousRunId={caseMemory.previous.run_id} />}
+
           {/* ── 1 · What happens ── */}
           <section className="space-y-3">
             <h3 className="text-base font-bold text-white">1 · What happens if we make this change?</h3>
@@ -267,9 +342,21 @@ export default function ChangeCase() {
             )}
           </section>
 
-          {/* ── 3 · Why trust it ── */}
+          {/* ── 3 · What to do next ── */}
+          {(c.what_happens.recommendation || c.what_happens.work_package) && (
+            <section className="space-y-3">
+              <h3 className="text-base font-bold text-white">3 · What should we do next?</h3>
+              {c.what_happens.recommendation && <RecommendationCard rec={c.what_happens.recommendation} why={why} />}
+              {c.what_happens.work_package && c.what_happens.work_package.count > 0 && (
+                <WorkPackageCard wp={c.what_happens.work_package} review={review} onToggle={toggleCheckpoint}
+                  onDraft={setDraft} names={names} why={why} />
+              )}
+            </section>
+          )}
+
+          {/* ── 4 · Why trust it ── */}
           <section className="space-y-3">
-            <h3 className="text-base font-bold text-white">3 · Why should we trust the recommendation?</h3>
+            <h3 className="text-base font-bold text-white">4 · Why should we trust the recommendation?</h3>
             <WhyPanel why={why} />
           </section>
 
@@ -461,6 +548,8 @@ function WhatHappens({ c }: { c: CaseRecord }) {
           <WhyToggle why={why} focus={['retrieval']} label="Why these matches?" />
         </Card>
       )}
+
+      {w.memory && <MemoryCard memory={w.memory} why={why} />}
     </div>
   )
 }

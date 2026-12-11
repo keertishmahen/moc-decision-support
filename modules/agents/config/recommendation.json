@@ -1,0 +1,15 @@
+{
+  "_about": "Weights and thresholds for the Recommendation agent (modules/agents/recommendation.py). Rule-based option ranking, not an optimisation over plant data. Lower score ranks higher.",
+  "risk_points": {"Low": 1, "Medium": 2, "High": 3, "Critical": 4},
+  "unknown_risk_points": 3,
+  "downtime_hours_per_point": 12,
+  "max_downtime_points": 4,
+  "unknown_downtime_points": 2,
+  "weights": {"risk": 3, "downtime": 1, "delay": 1.5, "open_items": 3},
+  "thresholds": {
+    "stage_reach_assets": 5,
+    "shutdown_downtime_hours": 24,
+    "contingency_overrun_pct": 5
+  },
+  "strong_margin": 2
+}

@@ -12,14 +12,18 @@ Source: `modules/agents/registry.py`. Design: [multi-agent-trust.md](../design-d
 | Parallel fan-out | Agents in the same stage run at the same time. |
 | Sequential stages with shared state | Later stages read earlier results from a shared case record (blackboard). |
 | Independent verifier (critic) | A rule-based agent checks the language-model agents against the knowledge graph. |
+| Memory | Plant memory from past changes in the graph, and case memory from the engineer's earlier runs. |
+| Recommend and act | Rule-based agents rank the courses of action and draft the work package; a person chooses and sends. |
+| Conversational loop (Case Copilot) | The engineer answers the agents' questions and asks about the case; answers cite findings, and a re-run happens only when the engineer applies it. |
 | Human in the loop | Every case ends with human checkpoints; allocation is advice, not decision authority. |
 
 ## Run order
 
 1. Intake & Completeness Agent and Knowledge Retrieval Agent and Impact & Dependency Agent and Safety-Critical & SIS Agent (in parallel)
-2. Risk Assessment Agent and Review Requirements Agent (in parallel)
+2. Risk Assessment Agent and Review Requirements Agent and Memory Agent (in parallel)
 3. Cost & Downtime Agent and Decision Allocation Agent (in parallel)
 4. Verification Agent
+5. Recommendation Agent and Work Package Agent (in parallel)
 
 ## Agents
 
@@ -32,9 +36,12 @@ Source: `modules/agents/registry.py`. Design: [multi-agent-trust.md](../design-d
 | Safety-Critical & SIS Agent | 1 | deterministic | Checks whether the change touches an emergency-shutdown or other safety function, and raises the functional-safety checks a person must make. | Knowledge graph, Ontology | `modules.decision_allocation.graph_store.get_safety_links` | - |
 | Risk Assessment Agent | 2 | llm | Identifies the main risks, their severity and mitigations, from graph evidence. | Knowledge graph, Engineering records, LLM interpretation | `modules.risk_engine.RiskEngine.analyse`, `core.llm.gateway (structured output)` | - |
 | Review Requirements Agent | 2 | llm | Suggests approvers, required documents and whether HAZOP and PSSR reviews are needed. | Knowledge graph, Engineering documents, Engineering records, LLM interpretation | `modules.smart_forms.SmartFormModule.get_prefill_suggestions`, `core.llm.gateway (structured output)` | - |
+| Memory Agent | 2 | retrieval | Recalls what past changes like this one cost, where they were delayed and what they taught, and what the engineer already settled in earlier runs of this case. | Engineering records, Knowledge graph, User input | `modules.decision_allocation.graph_store.get_change_memory` | Knowledge Retrieval Agent |
 | Cost & Downtime Agent | 3 | ml | Estimates cost and downtime with ranges, and explains the estimate. | ML model, Knowledge graph, LLM interpretation | `modules.cost_predictor.CostPredictor.predict` | Impact & Dependency Agent, Risk Assessment Agent |
 | Decision Allocation Agent | 3 | deterministic | Recommends whether the decision should be AI-led, AI-supported or human-led. | Computational model, Knowledge graph, Assumption | `modules.decision_allocation.service.DecisionAllocationService.assess_change`, `core.allocation.engine.score` | Risk Assessment Agent, Review Requirements Agent |
 | Verification Agent | 4 | rule | Checks the language-model agents' claims against the knowledge graph and each other; sets human checkpoints. | Knowledge graph, Engineering records, Engineering documents | `modules.agents.verifier (fixed rules)`, `core.neo4j_client.Neo4jClient` | Knowledge Retrieval Agent, Impact & Dependency Agent, Risk Assessment Agent, Review Requirements Agent, Cost & Downtime Agent, Decision Allocation Agent |
+| Recommendation Agent | 5 | rule | Ranks the courses of action open to the engineer (proceed, stage, plan into a shutdown, or hold) with transparent rules, recommends one and states how strong that recommendation is. | Computational model, Knowledge graph, Engineering records | `modules.agents.recommendation (rule-based option ranking)` | Intake & Completeness Agent, Impact & Dependency Agent, Safety-Critical & SIS Agent, Risk Assessment Agent, Review Requirements Agent, Memory Agent, Cost & Downtime Agent, Decision Allocation Agent, Verification Agent |
+| Work Package Agent | 5 | rule | Drafts the jobs the change needs (request completion, HAZOP, PSSR, functional safety, approvals, documents, temporary-change removal, lessons) for the right owners; sends nothing. | User input, Knowledge graph, Engineering documents, Engineering records | `modules.agents.work_package (job templates filled with case facts)` | Intake & Completeness Agent, Impact & Dependency Agent, Safety-Critical & SIS Agent, Risk Assessment Agent, Review Requirements Agent, Memory Agent, Cost & Downtime Agent |
 
 ## Knowledge source kinds
 

@@ -44,6 +44,19 @@ class ChangeRequest:
     asset_id: str
     description: str
     moc_id: Optional[str] = None     # set when the case is an existing MoC used as an example
+    # Answers the engineer gave in the Case Copilot conversation; they extend the description.
+    clarifications: Tuple[str, ...] = ()
+    # Case memory kept by the engineer's browser: earlier runs of this case and items they settled.
+    prior_runs: int = 0
+    last_run_at: Optional[str] = None
+    settled: Tuple[str, ...] = ()
+
+    @property
+    def text(self) -> str:
+        """The description plus the engineer's clarifications: what the agents assess."""
+        if not self.clarifications:
+            return self.description
+        return self.description.rstrip() + "\nClarifications from the engineer: " + " ".join(self.clarifications)
 
 
 class Toolbox:

@@ -1,6 +1,6 @@
 # Multi-agent change assessment and the trust layer
 
-Status: implemented (v3.1; live progress v3.2). Product behaviour: [../product-specs/change-case.md](../product-specs/change-case.md).
+Status: implemented (v3.1; live progress v3.2; agentic loop v3.3). Product behaviour: [../product-specs/change-case.md](../product-specs/change-case.md).
 Agent line-up (generated): [../generated/agents.md](../generated/agents.md).
 
 ## Decision
@@ -8,13 +8,15 @@ Agent line-up (generated): [../generated/agents.md](../generated/agents.md).
 One engineering change is assessed by a fixed team of agents. Each agent wraps code the
 platform already had, and records what it produced, from which knowledge source, on which
 evidence and with which gaps. A rule-based verifier checks the language-model agents. The
-result answers three questions:
+result answers four questions:
 
 1. **What happens if we make this change?** Equipment and dependencies reached, risks,
    review needs, cost and downtime.
 2. **Who should make the decision?** AI-led, AI-supported or human-led, from the existing
    decision-allocation model ([decision-allocation.md](decision-allocation.md)).
-3. **Why should we trust the recommendation?** Which agent contributed what, where the
+3. **What should we do next?** Ranked courses of action and a drafted work package
+   (see [Agentic loop](#agentic-loop)).
+4. **Why should we trust the recommendation?** Which agent contributed what, where the
    knowledge came from, the supporting evidence, what was verified or conflicts, the gaps
    that remain, and where a person must verify or approve.
 
@@ -38,6 +40,9 @@ could not be retrieved, so nothing here is attributed to it.
 | Sequential stages with shared state | Later stages read earlier results from a blackboard | Cost needs the risk rating; allocation needs the HAZOP/PSSR finding |
 | Independent verifier (critic) | `VerificationAgent`, stage 4, rule-based | Trust comes from checking, not from an agent vouching for itself |
 | Human in the loop | Checkpoints on every case; review recorded by a person | An allocation is advice, never decision authority |
+| Memory | `MemoryAgent` recalls past changes from the graph; the browser sends this case's history | Lessons, overruns and delays from earlier changes shape the plan |
+| Plan and act | `RecommendationAgent` and `WorkPackageAgent`, stage 5, fixed rules | The team proposes a course of action and drafts the jobs; people send them |
+| Conversation | Case Copilot, `POST /api/case/converse` | The engineer resolves open items with the team and re-runs it |
 
 An LLM-routed planner was rejected: the line-up is small and fixed, and model-chosen routing
 would make the process itself something that needs verifying.
@@ -111,19 +116,69 @@ the exported JSON. Nothing is stored on the server: there is no authentication, 
 write endpoint without it would let anyone sign off a change. The record is labelled
 "advice record, not decision authority".
 
+## Agentic loop
+
+The agents act as a loop around the engineer rather than a single report. The mapping to
+the usual description of an agentic system (perceive, reason, decide, act, learn, orchestrate):
+
+| Step | Agents | What the engineer sees |
+|---|---|---|
+| Perceive | Intake, Retrieval, Impact, Safety; the engineer's clarifications | Completeness checks and the agents' questions |
+| Reason | Risk, Review, Memory, Cost | Risks, review needs, what past changes taught |
+| Decide | Allocation (who decides); Recommendation (what to do) | The allocation, unchanged, and 2 to 4 ranked options |
+| Act | Work Package | Jobs with owner role, timing, reason and a draft; never sent |
+| Learn | Memory; case memory in the browser | "Changed since the last run"; settled items are not raised again |
+| Orchestrate | Supervisor; Case Copilot | Live agent cards; a conversation that proposes and re-runs |
+
+**Memory agent** (stage 2, retrieval). Reads past MoCs on the same asset, of the same change
+type or among the Retrieval agent's similar changes (`graph_store.get_change_memory`), with
+their lessons, outcomes, incidents and work-order delays. Findings cite the MoC records.
+The browser sends `memory` (earlier runs, items the engineer settled), cited as user input.
+
+**Recommendation agent** (stage 5, fixed rules). Builds options A proceed with mitigations,
+B stage the change, C plan into a shutdown, D hold until open items are resolved, offered by
+rules and scored on residual risk, downtime, delay and open items; weights and thresholds live
+in `modules/agents/config/recommendation.json`. Strength is *strong*, *moderate* (open
+questions, degraded agents, no rating or a narrow margin) or *weak* (conflicts or failed
+agents). It never reads or changes how the allocation is computed; it runs after the
+verifier so it can use the verifier's conflicts. A person chooses (an approval checkpoint).
+
+**Work Package agent** (stage 5, fixed rules). Drafts the jobs the case calls for: complete
+the request, HAZOP, PSSR, functional-safety check, approver routing, document updates,
+temporary-change removal, apply lessons. Templates are filled from case facts, so drafts are
+reproducible. A verification checkpoint asks the MoC Coordinator to review them before sending.
+
+**Clarifications.** `clarifications` (up to 10, 500 characters each) are appended to the
+description the agents assess and cited as `Input:clarification-n`. Answering an intake
+question closes that gap on the re-run.
+
+**Case Copilot** (`modules/agents/copilot.py`). One `complete_json` call per message with a
+strict schema; the reply is one action: `answer`, `clarify`, `draft` or `resolve`. The server
+checks every cited id against the case the browser sent; unknown ids are returned as
+`unverified_cites`, and a draft or resolution naming an unknown job or checkpoint becomes a
+plain answer. The case text is quoted as untrusted data. The copilot cannot change who decides
+and never claims to have re-run, sent or approved anything: the engineer presses a button for
+each of those. Without the AI service it uses keyword rules and reports `llm_status:
+"unavailable"`. The server keeps no conversation state.
+
+Not built, because each needs authentication and an audit log first: shared server-side case
+memory, learning from the engineer's choices and overrides, reminders, and filing jobs into
+maintenance or document systems.
+
 ## Code
 
 | Path | Holds |
 |---|---|
 | `core/provenance/` | Types, `Ledger`, `summarise` |
-| `modules/agents/` | `base.py`, `specialists.py`, `verifier.py`, `registry.py`, `supervisor.py` |
+| `modules/agents/` | `base.py`, `intake.py`, `specialists.py`, `memory.py`, `verifier.py`, `recommendation.py`, `work_package.py`, `copilot.py`, `registry.py`, `supervisor.py` |
 | `modules/decision_allocation/provenance.py` | Provenance of an allocation, reused by the agent and the allocation routes |
-| `api/routes/case.py` | `GET /api/case/agents`, `POST /api/case/assess` |
-| `frontend/src/case/`, `tabs/ChangeCase.tsx` | Types, Why panel, pipeline, checkpoints, review form |
+| `api/routes/case.py` | `GET /api/case/agents`, `POST /api/case/assess`, `/assess/stream`, `/converse` |
+| `frontend/src/case/`, `tabs/ChangeCase.tsx` | Types, Why panel, pipeline, checkpoints, review form; `agentic.tsx`: copilot, recommendation, work package, memory |
 
 ## Limits
 
 Recorded in [../exec-plans/tech-debt-tracker.md](../exec-plans/tech-debt-tracker.md): the
 Risk and Review agents each run their own retrieval; the verifier does not read free text;
-a full case takes 20 to 60 seconds with three model calls; review records are not kept on
-the server. A run cannot be cancelled once started.
+a full case takes 20 to 60 seconds with three model calls, and each copilot message adds
+one; review records and case memory are not kept on the server; recommendation weights
+are set, not fitted. A run cannot be cancelled once started.

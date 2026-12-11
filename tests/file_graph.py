@@ -111,6 +111,31 @@ class FileGraph:
             "shuts_down": sorted((row(b) for b in self._targets(node, "SHUTS_DOWN", "Asset")), key=lambda r: r["asset_id"]),
         }
 
+    def get_change_memory(self, _client, asset_id, change_type, moc_ids):
+        out = []
+        for (label, key), p in sorted(self.nodes.items()):
+            if label != "MoC":
+                continue
+            node = (label, key)
+            assets = [a[1] for a in self._targets(node, "TARGETS", "Asset")]
+            if not (asset_id in assets or p.get("change_type") == change_type or key in (moc_ids or [])):
+                continue
+            wos = [self.nodes[w] | {"wo_id": w[1]} for w in self._targets(node, "GENERATES", "WorkOrder")]
+            out.append({
+                "moc_id": key, "title": p.get("title"), "change_type": p.get("change_type"), "assets": assets,
+                "estimated_cost": p.get("estimated_cost"), "actual_cost": p.get("actual_cost"),
+                "estimated_manhours": p.get("estimated_manhours"), "actual_manhours": p.get("actual_manhours"),
+                "rework_required": p.get("rework_required"), "incident_occurred": p.get("incident_occurred"),
+                "lessons": [self.nodes[n].get("text") for n in self._targets(node, "GENERATED_LESSON") if self.nodes[n].get("text")],
+                "results": [self.nodes[n].get("result") for n in self._targets(node, "RESULTS_IN") if self.nodes[n].get("result")],
+                "incidents": sorted(({"incident_id": i[1], "description": self.nodes[i].get("description")}
+                                     for i in self._sources(node, "RELATED_TO", "Incident")), key=lambda i: i["incident_id"]),
+                "work_orders": sorted(({"wo_id": w["wo_id"], "delay_reason": w.get("delay_reason"),
+                                        "planned": w.get("planned_duration"), "actual": w.get("actual_duration")} for w in wos),
+                                      key=lambda w: w["wo_id"]),
+            })
+        return out
+
     def get_stored_characterisation(self, _client, moc_id):
         return None
 

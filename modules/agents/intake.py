@@ -29,8 +29,9 @@ SUBJECT = re.compile(r"\b(valve|pump|actuator|reactor|regenerator|compressor|exc
                      r"alarm|setpoint|set point|trip|procedure|sop|logic|software|parameter|temperature|pressure|"
                      r"flow|level|catalyst|seal|motor|blower|system)\b", re.I)
 TEMPORARY = re.compile(r"\b(temporary|temporarily|bypass|bypassed|trial|interim|jumper|stopgap|short[- ]term)\b", re.I)
-END_CUE = re.compile(r"\b(until|for \d+\s*(hours?|days?|weeks?|months?)|by \d{1,2}[ /-]|\d{4}-\d{2}-\d{2}|"
-                     r"end date|expires?|removed (on|by|after)|next (turnaround|shutdown))\b", re.I)
+END_CUE = re.compile(r"\b(until|(for|within|after) \d+\s*(hours?|days?|weeks?|months?)|by \d{1,2}[ /-]|"
+                     r"\d{4}-\d{2}-\d{2}|end date|expires?|removed (on|by|after|within|before|once|when)|"
+                     r"next (turnaround|shutdown))\b", re.I)
 IN_KIND = re.compile(r"\b(like[- ]for[- ]like|replacement in kind|in[- ]kind replacement|same specification|"
                      r"identical (part|item|spec))\b", re.I)
 
@@ -48,11 +49,17 @@ class IntakeAgent(Agent):
     def run(self, ctx: RunContext) -> Tuple[AgentContribution, Any]:
         req, L = ctx.request, ctx.ledger
         c = self.spec.contribution()
-        text = (req.description or "").strip()
+        text = (req.text or "").strip()
         words = len(text.split())
         input_ev = L.cite(SourceKind.USER_INPUT, "Input:change", f"{req.change_type} change to {req.asset_id}", text[:300])
+        clar_ev = [L.cite(SourceKind.USER_INPUT, f"Input:clarification-{i}", f"Clarification {i} from the engineer", t[:300])
+                   for i, t in enumerate(req.clarifications, 1)]
         types_ev = L.cite(SourceKind.ONTOLOGY, "ChangeTypes", "Change types offered by the request form",
                           ", ".join(CHANGE_TYPES))
+        if clar_ev:
+            c.findings.append(L.finding(
+                self.spec.id, f"{len(clar_ev)} clarification(s) from the engineer were added to the request and assessed.",
+                Basis.RULE, clar_ev, verification=Verification.NOT_APPLICABLE))
 
         temporary = bool(TEMPORARY.search(text))
         in_kind = bool(IN_KIND.search(text))
@@ -84,7 +91,7 @@ class IntakeAgent(Agent):
 
         c.findings.append(L.finding(
             self.spec.id, f"Request completeness: {passed} of {len(checks)} checks passed.", Basis.RULE,
-            [input_ev, types_ev], verification=Verification.NOT_APPLICABLE,
+            [input_ev, *clar_ev, types_ev], verification=Verification.NOT_APPLICABLE,
             note="Transparent rules over the request text; see the checks for each reason."))
         for k in failed:
             c.findings.append(L.finding(self.spec.id, f"Incomplete: {k['label'].lower()} ({k['detail']}).", Basis.RULE,

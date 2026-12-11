@@ -24,11 +24,12 @@ class TestPipeline:
     def test_every_agent_runs_and_contributes(self, make_supervisor):
         case = run(make_supervisor())
         c = contributions(case)
-        assert set(c) == {"supervisor", "intake", "retrieval", "impact", "safety", "risk", "review", "cost", "allocation",
-                          "verifier"}
+        assert set(c) == {"supervisor", "intake", "retrieval", "impact", "safety", "risk", "review", "memory", "cost",
+                          "allocation", "verifier", "recommendation", "work_package"}
         assert all(x["status"] == "ok" for x in c.values()), {k: v["status"] for k, v in c.items()}
-        assert [s["agents"] for s in case["trace"]["stages"]] == [["intake", "retrieval", "impact", "safety"], ["risk", "review"],
-                                                                   ["cost", "allocation"], ["verifier"]]
+        assert [s["agents"] for s in case["trace"]["stages"]] == [["intake", "retrieval", "impact", "safety"],
+                                                                   ["risk", "review", "memory"], ["cost", "allocation"],
+                                                                   ["verifier"], ["recommendation", "work_package"]]
 
     def test_the_case_answers_the_three_questions(self, make_supervisor):
         case = run(make_supervisor())
@@ -124,7 +125,7 @@ class TestDegradation:
 class TestRegistry:
     def test_every_agent_declares_role_sources_and_components(self):
         reg = registry()
-        assert len(reg["agents"]) == 9 and reg["supervisor"]["pattern"] == "supervisor"
+        assert len(reg["agents"]) == 12 and reg["supervisor"]["pattern"] == "supervisor"
         for a in reg["agents"]:
             assert a["role"] and a["sources"] and a["components"], a["id"]
 
@@ -135,10 +136,17 @@ class TestRegistry:
             if a["basis"] == Basis.DETERMINISTIC.value:
                 assert SourceKind.LLM_INTERPRETATION.value not in a["sources"], a["id"]
 
-    def test_exactly_one_verifier_runs_last(self):
+    def test_exactly_one_verifier_runs_after_the_agents_it_checks(self):
         reg = registry()
         verifiers = [a for a in reg["agents"] if a["pattern"] == "verifier"]
-        assert len(verifiers) == 1 and reg["stages"][-1] == [verifiers[0]["id"]]
+        assert len(verifiers) == 1
+        v = verifiers[0]
+        stage_of = {a["id"]: a["stage"] for a in reg["agents"]}
+        assert all(stage_of[r] < v["stage"] for r in v["reads"])
+        # only agents that act on the verified case run after it, and they read its result
+        later = [a for a in reg["agents"] if a["stage"] > v["stage"]]
+        assert later and all(v["id"] in a["reads"] or a["id"] == "work_package" for a in later)
+        assert all(a["basis"] == Basis.RULE.value for a in later)
 
 
 class TestProgressEvents:
@@ -149,10 +157,10 @@ class TestProgressEvents:
         types = [e["type"] for e in events]
         assert types[0] == "run_started" and types[-1] == "run_finished"
         assert events[0]["run_id"] == case["run_id"]
-        assert types.count("stage_started") == 4
+        assert types.count("stage_started") == 5
         finished = {e["agent"]: e for e in events if e["type"] == "agent_finished"}
-        assert set(finished) == {"intake", "retrieval", "impact", "safety", "risk", "review", "cost", "allocation",
-                                 "verifier"}
+        assert set(finished) == {"intake", "retrieval", "impact", "safety", "risk", "review", "memory", "cost",
+                                 "allocation", "verifier", "recommendation", "work_package"}
         assert all(e["status"] == "ok" and e["duration_ms"] >= 0 for e in finished.values())
         # every agent starts before it finishes, and stage n finishes before stage n+1 starts
         pos = {(e["type"], e.get("agent")): i for i, e in enumerate(events)}
@@ -160,6 +168,7 @@ class TestProgressEvents:
             assert pos[("agent_started", a)] < pos[("agent_finished", a)]
         assert pos[("agent_finished", "risk")] < pos[("agent_started", "cost")]
         assert pos[("agent_finished", "allocation")] < pos[("agent_started", "verifier")]
+        assert pos[("agent_finished", "verifier")] < pos[("agent_started", "recommendation")]
         assert events[-1]["counts"] == case["why_trust"]["counts"]
 
     def test_a_failing_listener_does_not_affect_the_case(self, make_supervisor):

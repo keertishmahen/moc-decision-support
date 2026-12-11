@@ -132,6 +132,46 @@ def get_safety_links(client, asset_id: str) -> Optional[Dict]:
     }
 
 
+def get_change_memory(client, asset_id: str, change_type: str, moc_ids: List[str]) -> List[Dict]:
+    """What past changes teach: MoCs on the same asset, of the same change type, or named in
+    `moc_ids` (e.g. similar changes found by search), with their estimated and actual effort,
+    work-order delays, incidents, rework and lessons. Read-only."""
+    rows = client._run(
+        """
+        MATCH (m:MoC)
+        OPTIONAL MATCH (m)-[:TARGETS]->(a:Asset)
+        WITH m, collect(DISTINCT a.asset_id) AS assets
+        WHERE $asset_id IN assets OR m.change_type = $change_type OR m.moc_id IN $moc_ids
+        OPTIONAL MATCH (m)-[:GENERATED_LESSON]->(l:LessonsLearned)
+        OPTIONAL MATCH (m)-[:RESULTS_IN]->(o:ImplementationOutcome)
+        OPTIONAL MATCH (i:Incident)-[:RELATED_TO]->(m)
+        OPTIONAL MATCH (m)-[:GENERATES]->(w:WorkOrder)
+        RETURN m.moc_id AS moc_id, m.title AS title, m.change_type AS change_type, assets,
+               m.estimated_cost AS estimated_cost, m.actual_cost AS actual_cost,
+               m.estimated_manhours AS estimated_manhours, m.actual_manhours AS actual_manhours,
+               m.rework_required AS rework_required, m.incident_occurred AS incident_occurred,
+               collect(DISTINCT l.text) AS lessons,
+               collect(DISTINCT o.result) AS results,
+               collect(DISTINCT {incident_id: i.incident_id, description: i.description}) AS incidents,
+               collect(DISTINCT {wo_id: w.wo_id, delay_reason: w.delay_reason,
+                                 planned: w.planned_duration, actual: w.actual_duration}) AS work_orders
+        ORDER BY moc_id
+        """,
+        {"asset_id": asset_id, "change_type": change_type, "moc_ids": list(moc_ids or [])},
+    )
+    out = []
+    for r in rows:
+        row = _plain(r)
+        row["lessons"] = [t for t in row.get("lessons") or [] if t]
+        row["results"] = [t for t in row.get("results") or [] if t]
+        row["incidents"] = sorted([i for i in row.get("incidents") or [] if i.get("incident_id")],
+                                  key=lambda i: i["incident_id"])
+        row["work_orders"] = sorted([w for w in row.get("work_orders") or [] if w.get("wo_id")],
+                                    key=lambda w: w["wo_id"])
+        out.append(row)
+    return out
+
+
 def get_stored_characterisation(client, moc_id: str) -> Optional[Dict]:
     rows = client._run(
         """

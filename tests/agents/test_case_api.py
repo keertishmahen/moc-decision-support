@@ -20,8 +20,8 @@ def client(make_supervisor, allocation_service):
 
 def test_agents_endpoint_lists_patterns_agents_and_sources(client):
     body = client.get("/api/case/agents").json()
-    assert [p["id"] for p in body["patterns"]] == ["supervisor", "parallel", "sequential", "verifier", "human"]
-    assert len(body["agents"]) == 9
+    assert [p["id"] for p in body["patterns"]] == ["supervisor", "parallel", "sequential", "verifier", "memory", "act", "conversation", "human"]
+    assert len(body["agents"]) == 12
     assert {s["id"] for s in body["source_kinds"]} >= {"ontology", "knowledge_graph", "llm_interpretation"}
 
 
@@ -70,7 +70,7 @@ def test_stream_sends_progress_then_the_case(client):
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-ndjson")
     lines = _lines(r)
     assert lines[0]["type"] == "run_started"
-    assert sum(1 for e in lines if e["type"] == "agent_finished") == 9
+    assert sum(1 for e in lines if e["type"] == "agent_finished") == 12
     assert lines[-1]["type"] == "case" and lines[-1]["case"]["run_id"] == lines[0]["run_id"]
 
 

@@ -81,7 +81,7 @@ export default function Overview() {
     { icon: Sparkles, tone: 'highlight', title: 'Language model', sub: health.data?.openai?.ok ? `OpenAI ${health.data.openai.message}` : 'OpenAI' },
     { icon: ScanSearch, tone: 'node-lesson', title: 'Vector search', sub: 'ChromaDB embeddings of past MoCs' },
     { icon: BrainCircuit, tone: 'node-risk', title: 'Cost model', sub: 'KNN blended with a heuristic' },
-    { icon: Workflow, tone: 'accent2', title: '9 agents', sub: 'Supervisor, specialists, verifier' },
+    { icon: Workflow, tone: 'accent2', title: '12 agents', sub: 'Supervisor, specialists, verifier, planners' },
     { icon: Scale, tone: 'ok', title: 'Decision model', sub: cases.data ? `Allocation model v${cases.data.model_version}` : 'Allocation model' },
   ]
 
@@ -264,8 +264,8 @@ export default function Overview() {
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-white/55">
-                No case has been run in this session. A Change Case runs nine agents on one change and shows what happens,
-                who should decide, and why.
+                No case has been run in this session. A Change Case runs twelve agents on one change and shows what happens,
+                who should decide, what to do next, and why.
               </p>
               <Btn onClick={() => open(PATH_CHANGE_CASE)}>
                 <Workflow className="h-4 w-4" strokeWidth={1.75} />Start a Change Case

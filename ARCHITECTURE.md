@@ -60,18 +60,23 @@ No model call is involved in scoring. If the graph is down, scoring and the ten 
 cases still work (`graph_status: "unavailable"`).
 
 **Change Case (multi-agent).** `POST /api/case/assess`. A deterministic supervisor runs
-seven agents in four stages; agents in a stage run in parallel and share a blackboard:
+twelve agents in five stages; agents in a stage run in parallel and share a blackboard:
 
 ```
-1 retrieval + impact  ->  2 risk + review  ->  3 cost + allocation  ->  4 verifier
-  RAG, graph, propagation  RiskEngine, SmartForms  CostPredictor, allocation  rules vs graph
+1 intake + retrieval + impact + safety  ->  2 risk + review + memory  ->  3 cost + allocation
+  rules, RAG, graph, propagation, ESD        RiskEngine, SmartForms, past MoCs  CostPredictor, allocation
+->  4 verifier  ->  5 recommendation + work package
+      rules vs graph   ranked options, drafted jobs (fixed rules)
 ```
 
 Every agent wraps an existing module and writes findings, evidence and gaps to one
 `core.provenance.Ledger`; the verifier marks language-model claims verified or conflict and
 sets human checkpoints. A failing agent is isolated and listed as missing. Read-only.
 `POST /api/case/assess/stream` returns the same case as NDJSON, preceded by one line per
-agent start and finish, so the browser shows progress live.
+agent start and finish, so the browser shows progress live. `POST /api/case/converse` is
+the Case Copilot: one schema-validated model call per message over the case the browser
+sends; it proposes a clarification, a draft or a checkpoint resolution, and the engineer
+applies it (a clarification by re-running the case). The server keeps no state.
 Details: [docs/design-docs/multi-agent-trust.md](docs/design-docs/multi-agent-trust.md).
 
 **MoCBot and the agent.** Keyword intent routing → graph and vector retrieval → model call.

@@ -2,7 +2,7 @@
 
 # API routes (v3.4.0)
 
-29 routes. Source: `api/main.py` and `api/routes/`.
+30 routes. Source: `api/main.py` and `api/routes/`.
 
 | Method | Path | Defined in | Purpose |
 |---|---|---|---|
@@ -20,6 +20,7 @@
 | GET | `/api/case/agents` | `api.routes.case` | The agent line-up, the multi-agent patterns used, and the provenance source kinds. |
 | POST | `/api/case/assess` | `api.routes.case` | Run every agent on one proposed change and return the case record with its provenance. |
 | POST | `/api/case/assess/stream` | `api.routes.case` | As /assess, streamed as NDJSON: one line per agent progress event, then the case record. |
+| POST | `/api/case/converse` | `api.routes.case` | Case Copilot: one conversational turn about an assessed case. The reply is one action |
 | POST | `/api/chat` | `api.main` |  |
 | POST | `/api/chat/reset` | `api.main` |  |
 | POST | `/api/connectivity` | `api.main` | Full connectivity map for a specific asset. |
